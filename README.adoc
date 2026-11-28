@@ -17,8 +17,9 @@ bash_unit - bash unit testing enterprise edition framework for professionals!
 == Description
 
 *bash_unit* allows you to write unit tests (functions starting with *test*),
-run them and, in case of failure, displays the stack trace
-with source file and line number indications to locate the problem.
+run them and, in case of failure, reports the failing test together with the
+output of the failed assertion. It runs on any POSIX shell, including
+BusyBox ash on Alpine Linux.
 
 Need a quick start? The
 https://github.com/bash-unit/getting_started/[getting started project]
@@ -86,6 +87,12 @@ ifndef::backend-manpage[]
 *bash_unit* package is available on Archlinux through AUR. In order to install, issue the following command :
 
     yaourt -Sys bash_unit
+
+=== installing on Alpine Linux
+
+*bash_unit* is a POSIX shell script and runs with the BusyBox utilities
+installed by default on Alpine Linux. No extra package is required.
+Install *bash_unit* as described in _other installation_ below.
 
 === installing via link:https://nixos.org/[Nix/NixOS]
 
@@ -198,15 +205,15 @@ Running tests in tests/test_core.sh
 	Running test_assert_within_delta_succeeds ... SUCCESS
 	Running test_fail_fails ... SUCCESS
 	Running test_fail_prints_failure_message ... SUCCESS
-	Running test_fail_prints_where_is_error ... SUCCESS
 	Running test_fake_actually_fakes_the_command ... SUCCESS
 	Running test_fake_can_fake_inline ... SUCCESS
 	Running test_fake_echo_stdin_when_no_params ... SUCCESS
-	Running test_fake_exports_faked_in_subshells ... SUCCESS
+	Running test_fake_is_visible_to_child_processes ... SUCCESS
 	Running test_fake_transmits_params_to_fake_code ... SUCCESS
-	Running test_fake_transmits_params_to_fake_code_as_array ... SUCCESS
+	Running test_fake_transmits_params_to_fake_code_as_string ... SUCCESS
 	Running test_should_pretty_format_even_when_LANG_is_unset ... SUCCESS
-	Running test_should_pretty_format_even_with_pipefail_set ... SUCCESS
+	Running test_should_pretty_format_even_without_alt_symbol ... SUCCESS
+	Running test_shuffle_keeps_every_line ... SUCCESS
 Overall result: SUCCESS
 ```
 
@@ -308,15 +315,15 @@ ok - test_assert_within_delta_fails
 ok - test_assert_within_delta_succeeds
 ok - test_fail_fails
 ok - test_fail_prints_failure_message
-ok - test_fail_prints_where_is_error
 ok - test_fake_actually_fakes_the_command
 ok - test_fake_can_fake_inline
 ok - test_fake_echo_stdin_when_no_params
-ok - test_fake_exports_faked_in_subshells
+ok - test_fake_is_visible_to_child_processes
 ok - test_fake_transmits_params_to_fake_code
-ok - test_fake_transmits_params_to_fake_code_as_array
+ok - test_fake_transmits_params_to_fake_code_as_string
 ok - test_should_pretty_format_even_when_LANG_is_unset
-ok - test_should_pretty_format_even_with_pipefail_set
+ok - test_should_pretty_format_even_without_alt_symbol
+ok - test_shuffle_keeps_every_line
 1..31
 ```
 
@@ -334,9 +341,9 @@ You may write a *setup_suite* function that will be executed only once before al
 
 You may write a *teardown_suite* function that will be executed only once after all the tests of your test file.
 
-If you write code outside of any bash function, this code will be executed once at test file loading time since
-your file is a bash script and *bash_unit* sources it before running your tests. It is suggested to write a
-*setup_suite* function and avoid any code outside a bash function. you must not use any bash_unit assertion
+If you write code outside of any shell function, this code will be executed once at test file loading time since
+your file is a POSIX shell script and *bash_unit* sources it before running your tests. It is suggested to write a
+*setup_suite* function and avoid any code outside a shell function. You must not use any bash_unit assertion
 in setup_suite or use exit in setup_suite for teardown_suite to be run.
 See https://github.com/bash-unit/bash_unit/issues/43[issue 43] for more details.
 
@@ -346,6 +353,37 @@ Test to do are not executed and do not impact the global status of your test sui
 *bash_unit* changes the current working directory to the one of the running test file. If you need to access files from your test code, for instance the script under test, use path relative to the test file.
 
 You may need to change the behavior of some commands to create conditions for your code under test to behave as expected. The *fake* function may help you to do that, see below.
+
+== POSIX port
+
+This version of *bash_unit* is a POSIX shell script. It runs with `/bin/sh`,
+`dash`, and BusyBox `ash`. Test files are sourced by the same shell, so they
+must be POSIX shell scripts too:
+
+* no `[[ ]]`, arrays, `local`, the `function` keyword, process substitution,
+  here-strings, or `set -o pipefail` in test files;
+* test functions are discovered by reading the test file and the files it
+  sources with `.` or `source`. A definition must start a line (possibly
+  indented) or follow a `;` or `{`, for example `name() {`. Paths built at run
+  time are not followed: functions created dynamically (for example with
+  `eval`) must call `register_test <name>` after being defined;
+* the path of the current test file is available in the exported variable
+  `BASH_UNIT_TEST_FILE`. It is absolute unless `STICK_TO_CWD` is `true`, and it
+  is the process substitution path when the test file is passed that way;
+* stack traces are not available. `fail` reports the message and the captured
+  stdout/stderr of the failed assertion, but not the source line. The shell's
+  own errors (a missing command, for example) are reported without the test
+  file and line too;
+* `fake` defines a shell function and an executable wrapper in a directory
+  prepended to `PATH`. Shell-function replacement code is not available to
+  child processes; inline code is. BusyBox applets may bypass the wrapper;
+* `FAKE_PARAMS` is a single string and `FAKE_PARAMS_COUNT` is the number of
+  arguments. There is no array;
+* `assert_matches` and `assert_not_matches` use POSIX awk extended regular
+  expressions;
+* `printf '%b'` does not interpret `\uXXXX`. Use literal UTF-8 or `\0ooo`;
+* the `-p` and `-s` patterns are extended regular expressions;
+* `mktemp` is used for temporary files when available.
 
 == Test functions
 
@@ -366,7 +404,6 @@ test_can_fail() {
 ```output
 	Running test_can_fail ... FAILURE
 this test failed on purpose
-doc:2:test_can_fail()
 ```
 
 === *assert*
@@ -391,7 +428,6 @@ test_assert_succeed() {
 ```output
 	Running test_assert_fails ... FAILURE
 this test failed, obviously
-doc:2:test_assert_fails()
 	Running test_assert_succeed ... SUCCESS
 ```
 
@@ -399,6 +435,7 @@ But you probably want to assert less obvious facts.
 
 ```test
 code() {
+  rm -f /tmp/the_file
   touch /tmp/the_file
 }
 
@@ -419,7 +456,6 @@ test_code_makes_the_file_executable() {
 	Running test_code_creates_the_file ... SUCCESS
 	Running test_code_makes_the_file_executable ... FAILURE
 /tmp/the_file should be executable
-doc:14:test_code_makes_the_file_executable()
 ```
 
 It may also be fun to use assert to check for the expected content of a file.
@@ -431,8 +467,9 @@ code() {
 
 test_code_write_appropriate_content_in_the_file() {
   code
+  echo 'this is cool' > /tmp/the_expected_file
 
-  assert "diff <(echo 'this is cool') /tmp/the_file"
+  assert "diff /tmp/the_expected_file /tmp/the_file"
 }
 ```
 
@@ -442,7 +479,6 @@ out> 1c1
 out> < this is cool
 out> ---
 out> > not so cool
-doc:8:test_code_write_appropriate_content_in_the_file()
 ```
 
 === *assert_fail*
@@ -477,7 +513,6 @@ test_code_does_not_write_this_in_the_file() {
 	Running test_code_does_not_write_cool_in_the_file ... FAILURE
 should not write 'cool' in /tmp/the_file
 out> not so cool
-doc:8:test_code_does_not_write_cool_in_the_file()
 	Running test_code_does_not_write_this_in_the_file ... SUCCESS
 ```
 
@@ -504,7 +539,6 @@ test_code_should_fail_with_code_25() {
 ```output
 	Running test_code_should_fail_with_code_25 ... FAILURE
  expected status code 25 but was 23
-doc:6:test_code_should_fail_with_code_25()
 ```
 
 === *assert_equals*
@@ -528,7 +562,6 @@ test_obvious_equality_with_assert_equals(){
 	Running test_obvious_inequality_with_assert_equals ... FAILURE
 a string should be another string
  expected [a string] but was [another string]
-doc:2:test_obvious_inequality_with_assert_equals()
 ```
 
 === *assert_not_equals*
@@ -551,7 +584,6 @@ test_obvious_inequality_with_assert_not_equals(){
 	Running test_obvious_equality_with_assert_not_equals ... FAILURE
 a string should be different from another string
  expected different value than [a string] but was the same
-doc:2:test_obvious_equality_with_assert_not_equals()
 	Running test_obvious_inequality_with_assert_not_equals ... SUCCESS
 ```
 
@@ -566,7 +598,7 @@ test_obvious_notmatching_with_assert_matches(){
   assert_matches "a str.*" "another string" "'another string' should not match 'a str.*'"
 }
 test_obvious_matching_with_assert_matches(){
-  assert_matches "a[nN].t{0,1}.*r str.*" "another string"
+  assert_matches "a[nN].t?.*r str.*" "another string"
 }
 
 ```
@@ -576,7 +608,6 @@ test_obvious_matching_with_assert_matches(){
 	Running test_obvious_notmatching_with_assert_matches ... FAILURE
 'another string' should not match 'a str.*'
  expected regex [a str.*] to match [another string]
-doc:2:test_obvious_notmatching_with_assert_matches()
 ```
 
 === *assert_not_matches*
@@ -599,7 +630,6 @@ test_obvious_notmatching_with_assert_not_matches(){
 	Running test_obvious_matching_with_assert_not_matches ... FAILURE
 'a string' should not match 'a str.*'
  expected regex [a str.*] should not match but matched [a string]
-doc:2:test_obvious_matching_with_assert_not_matches()
 	Running test_obvious_notmatching_with_assert_not_matches ... SUCCESS
 ```
 
@@ -628,7 +658,6 @@ test_does_not_match_within_delta(){
 ```output
 	Running test_does_not_match_within_delta ... FAILURE
  expected value [5] to match [2] with a maximum delta of [2]
-doc:9:test_does_not_match_within_delta()
 	Running test_matches_within_delta ... SUCCESS
 ```
 
@@ -640,7 +669,9 @@ Asserts that the content of the file _actual_ does not have any differences to t
 
 ```test
 test_obvious_notmatching_with_assert_no_diff(){
-  assert_no_diff <(echo foo) <(echo bar)
+  echo foo > /tmp/the_expected_file
+  echo bar > /tmp/the_actual_file
+  assert_no_diff /tmp/the_expected_file /tmp/the_actual_file
 }
 test_obvious_matching_with_assert_assert_no_diff(){
   assert_no_diff bash_unit bash_unit
@@ -651,12 +682,11 @@ test_obvious_matching_with_assert_assert_no_diff(){
 ```output
 	Running test_obvious_matching_with_assert_assert_no_diff ... SUCCESS
 	Running test_obvious_notmatching_with_assert_no_diff ... FAILURE
- expected 'doc' to be identical to 'doc' but was different
+ expected '/tmp/the_actual_file' to be identical to '/tmp/the_expected_file' but was different
 out> 1c1
 out> < foo
 out> ---
 out> > bar
-doc:2:test_obvious_notmatching_with_assert_no_diff()
 ```
 
 == *skip_if* function
@@ -788,51 +818,38 @@ ps
 hello world
 ```
 
-Be careful however that your _ps function is not exported to sub-processes. It means that, depending on how your code under test works, _ps may not be defined in the context where ps will be called. For instance:
+A shell-function replacement is only available to the current shell and its
+subshells. A child process (for example `sh -c my_command`) uses the executable
+wrapper created by *fake*, which contains the inline replacement code. If the
+replacement is a function name, the wrapper cannot call it. Use inline code
+when the fake must be visible to a child process. Avoid faking BusyBox applets
+such as `ps` in that example: the applet can run without going through `PATH`.
 
 ```test
-_ps() {
-  echo hello world
-}
-fake ps _ps
+fake my_command 'echo hello world'
 
-bash -c ps
-```
-
-```output
-environment: line 1: _ps: command not found
-```
-
-It depends on your code under test but it is safer to just export functions needed by your fake so that they are available in sub-processes:
-
-```test
-_ps() {
-  echo hello world
-}
-export -f _ps
-fake ps _ps
-
-bash -c ps
+sh -c my_command
 ```
 
 ```output
 hello world
 ```
 
-*fake* is also limited by the fact that it defines a _bash_ function to
-override the actual command. In some context the command can not be
-overridden by a function. For instance if your code under test relies on _exec_ to launch _ps_, *fake* will have no effect.
+*fake* is also limited by the fact that it defines a shell function and a
+`PATH` wrapper to override the actual command. In some contexts the command
+cannot be overridden by a function or a wrapper. For instance if your code
+under test relies on _exec_ to launch _ps_, *fake* may have no effect.
+BusyBox applets can also bypass the wrapper.
 
 *fake* may also imply strange behaviors from bash_unit when you try to
-fake really basic stuff. bash_unit tries to be as much immune to this as
-possible but there are some limits. Especially and as surprising as it
-might seem, bash allows creating functions named after builtin commands
-and bash_unit won't resist that kind of situation. So, for instance, do
-not try to fake: `exit`; `local`; `trap`; `eval`; `export`; `if`; `then`; `else`; `fi`; `while`; `do`; `done`; `$`; `echo`; `[` (I know, this is not a builtin but don't).
+fake really basic stuff. bash_unit tries to be as immune to this as
+possible but there are some limits. Do not try to fake special builtins or
+shell syntax: `exit`; `trap`; `eval`; `export`; `if`; `then`; `else`; `fi`;
+`while`; `do`; `done`; `.`; `[`.
 
 === *fake* parameters
 
-*fake* stores parameters given to the fake in the global variable _FAKE_PARAMS_ so that you can use them inside your fake.
+*fake* stores parameters given to the fake in the global variable _FAKE_PARAMS_ so that you can use them inside your fake. _FAKE_PARAMS_ is a single space-separated string; _FAKE_PARAMS_COUNT_ contains the number of parameters.
 
 It may be useful if you need to adapt the behavior on the given parameters.
 
@@ -855,9 +872,8 @@ test_code_gives_ps_appropriate_parameters() {
 24162 pts/7    00:00:00 ps
  8387 ?            0:00 /usr/sbin/apache2 -k start
 EOF
-    assert_equals ax "${FAKE_PARAMS[@]}"
+    assert_equals ax "$FAKE_PARAMS"
   }
-  export -f _ps
   fake ps _ps
 
   code >/dev/null
@@ -878,9 +894,9 @@ code() {
 }
 ```
 
-With bash, the result code of a pipeline equals the result code of the last command of the pipeline. The last command is _grep_ and since grep succeeds, the failure of __ps_ is lost and our test succeeds. We have only succeeded in messing with the test output, nothing more.
+With POSIX shells, the result code of a pipeline equals the result code of the last command of the pipeline. The last command is _grep_ and since grep succeeds, the failure of __ps_ is lost and our test succeeds. We have only succeeded in messing with the test output, nothing more.
 
-An alternative may be to activate bash _pipefail_ option but this may introduce unwanted side effects. We can also simply not output anything in __ps_ so that _grep_ fails:
+POSIX has no _pipefail_ option. We can also simply not output anything in __ps_ so that _grep_ fails:
 
 ```shell
 code() {
@@ -889,9 +905,8 @@ code() {
 
 test_code_gives_ps_appropriate_parameters() {
   _ps() {
-    assert_equals ax "${FAKE_PARAMS[@]}"
+    assert_equals ax "$FAKE_PARAMS"
   }
-  export -f _ps
   fake ps _ps
 
   code >/dev/null
@@ -919,9 +934,8 @@ code() {
 
 test_code_gives_ps_appropriate_parameters() {
   _ps() {
-    echo ${FAKE_PARAMS[@]} > /tmp/fake_params
+    echo $FAKE_PARAMS > /tmp/fake_params
   }
-  export -f _ps
   fake ps _ps
 
   code || true
@@ -943,7 +957,6 @@ that _code_ will fail and write this to ignore the error: `code || true`.
 ```output
 	Running test_code_gives_ps_appropriate_parameters ... FAILURE
  expected [ax] but was [a]
-doc:14:test_code_gives_ps_appropriate_parameters()
 ```
 
 We can also compact the fake definition:
@@ -954,7 +967,7 @@ code() {
 }
 
 test_code_gives_ps_appropriate_parameters() {
-  fake ps 'echo ${FAKE_PARAMS[@]} >/tmp/fake_params'
+  fake ps 'echo $FAKE_PARAMS >/tmp/fake_params'
 
   code || true
 
@@ -969,31 +982,10 @@ setup() {
 ```output
 	Running test_code_gives_ps_appropriate_parameters ... FAILURE
  expected [ax] but was [a]
-doc:10:test_code_gives_ps_appropriate_parameters()
 ```
 
-Finally, we can avoid the _/tmp/fake_params_ temporary file by using _coproc_:
-
-```test
-code() {
-  ps a | grep apache
-}
-
-test_get_data_from_fake() {
-  #Fasten you seat belt ...
-  coproc cat
-  exec {test_channel}>&${COPROC[1]}
-  fake ps 'echo ${FAKE_PARAMS[@]} >&$test_channel'
-
-  code || true
-
-  assert_equals ax "$(head -n1 <&${COPROC[0]})"
-}
-
-```
-
-```output
-	Running test_get_data_from_fake ... FAILURE
- expected [ax] but was [a]
-doc:13:test_get_data_from_fake()
-```
+The _coproc_ and file-descriptor examples from the Bash version of
+*bash_unit* are not portable. If you need to capture data from a fake
+without a temporary file, create a named pipe with `mkfifo` and read it from
+the test. Remember that a pipeline runs in a subshell, so write to the pipe
+before the consuming command finishes.

@@ -1,13 +1,13 @@
 '\" t
 .\"     Title: bash_unit
 .\"    Author: [see the "AUTHOR(S)" section]
-.\" Generator: Asciidoctor 2.0.23
-.\"      Date: 2025-07-02
+.\" Generator: Asciidoctor 2.0.26
+.\"      Date: 2026-11-28
 .\"    Manual: \ \&
 .\"    Source: \ \&
 .\"  Language: English
 .\"
-.TH "BASH_UNIT" "1" "2025-07-02" "\ \&" "\ \&"
+.TH "BASH_UNIT" "1" "2026-11-28" "\ \&" "\ \&"
 .ie \n(.g .ds Aq \(aq
 .el       .ds Aq '
 .ss \n[.ss] 0
@@ -35,8 +35,9 @@ bash_unit \- bash unit testing enterprise edition framework for professionals!
 .SH "DESCRIPTION"
 .sp
 \fBbash_unit\fP allows you to write unit tests (functions starting with \fBtest\fP),
-run them and, in case of failure, displays the stack trace
-with source file and line number indications to locate the problem.
+run them and, in case of failure, reports the failing test together with the
+output of the failed assertion. It runs on any POSIX shell, including
+BusyBox ash on Alpine Linux.
 .sp
 Need a quick start? The
 \c
@@ -330,14 +331,15 @@ Running tests in tests/test_core.sh
         Running test_assert_within_delta_succeeds ... SUCCESS
         Running test_fail_fails ... SUCCESS
         Running test_fail_prints_failure_message ... SUCCESS
-        Running test_fail_prints_where_is_error ... SUCCESS
         Running test_fake_actually_fakes_the_command ... SUCCESS
         Running test_fake_can_fake_inline ... SUCCESS
         Running test_fake_echo_stdin_when_no_params ... SUCCESS
-        Running test_fake_exports_faked_in_subshells ... SUCCESS
+        Running test_fake_is_visible_to_child_processes ... SUCCESS
         Running test_fake_transmits_params_to_fake_code ... SUCCESS
-        Running test_fake_transmits_params_to_fake_code_as_array ... SUCCESS
+        Running test_fake_transmits_params_to_fake_code_as_string ... SUCCESS
         Running test_should_pretty_format_even_when_LANG_is_unset ... SUCCESS
+        Running test_should_pretty_format_even_without_alt_symbol ... SUCCESS
+        Running test_shuffle_keeps_every_line ... SUCCESS
 Overall result: SUCCESS
 .fam
 .fi
@@ -465,15 +467,16 @@ ok \- test_assert_within_delta_fails
 ok \- test_assert_within_delta_succeeds
 ok \- test_fail_fails
 ok \- test_fail_prints_failure_message
-ok \- test_fail_prints_where_is_error
 ok \- test_fake_actually_fakes_the_command
 ok \- test_fake_can_fake_inline
 ok \- test_fake_echo_stdin_when_no_params
-ok \- test_fake_exports_faked_in_subshells
+ok \- test_fake_is_visible_to_child_processes
 ok \- test_fake_transmits_params_to_fake_code
-ok \- test_fake_transmits_params_to_fake_code_as_array
+ok \- test_fake_transmits_params_to_fake_code_as_string
 ok \- test_should_pretty_format_even_when_LANG_is_unset
-1..30
+ok \- test_should_pretty_format_even_without_alt_symbol
+ok \- test_shuffle_keeps_every_line
+1..31
 .fam
 .fi
 .if n .RE
@@ -491,9 +494,9 @@ You may write a \fBsetup_suite\fP function that will be executed only once befor
 .sp
 You may write a \fBteardown_suite\fP function that will be executed only once after all the tests of your test file.
 .sp
-If you write code outside of any bash function, this code will be executed once at test file loading time since
-your file is a bash script and \fBbash_unit\fP sources it before running your tests. It is suggested to write a
-\fBsetup_suite\fP function and avoid any code outside a bash function. you must not use any bash_unit assertion
+If you write code outside of any shell function, this code will be executed once at test file loading time since
+your file is a POSIX shell script and \fBbash_unit\fP sources it before running your tests. It is suggested to write a
+\fBsetup_suite\fP function and avoid any code outside a shell function. You must not use any bash_unit assertion
 in setup_suite or use exit in setup_suite for teardown_suite to be run.
 See \c
 .URL "https://github.com/bash\-unit/bash_unit/issues/43" "issue 43" ""
@@ -505,6 +508,135 @@ Test to do are not executed and do not impact the global status of your test sui
 \fBbash_unit\fP changes the current working directory to the one of the running test file. If you need to access files from your test code, for instance the script under test, use path relative to the test file.
 .sp
 You may need to change the behavior of some commands to create conditions for your code under test to behave as expected. The \fBfake\fP function may help you to do that, see below.
+.SH "POSIX PORT"
+.sp
+This version of \fBbash_unit\fP is a POSIX shell script. It runs with \f(CR/bin/sh\fP,
+\f(CRdash\fP, and BusyBox \f(CRash\fP. Test files are sourced by the same shell, so they
+must be POSIX shell scripts too:
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+no \f(CR[[ ]]\fP, arrays, \f(CRlocal\fP, the \f(CRfunction\fP keyword, process substitution,
+here\-strings, or \f(CRset \-o pipefail\fP in test files;
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+test functions are discovered by reading the test file and the files it
+sources with \f(CR.\fP or \f(CRsource\fP. A definition must start a line (possibly
+indented) or follow a \f(CR;\fP or \f(CR{\fP, for example \f(CRname() {\fP. Paths built at run
+time are not followed: functions created dynamically (for example with
+\f(CReval\fP) must call \f(CRregister_test <name>\fP after being defined;
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+the path of the current test file is available in the exported variable
+\f(CRBASH_UNIT_TEST_FILE\fP. It is absolute unless \f(CRSTICK_TO_CWD\fP is \f(CRtrue\fP, and it
+is the process substitution path when the test file is passed that way;
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+stack traces are not available. \f(CRfail\fP reports the message and the captured
+stdout/stderr of the failed assertion, but not the source line. The shell's
+own errors (a missing command, for example) are reported without the test
+file and line too;
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+\f(CRfake\fP defines a shell function and an executable wrapper in a directory
+prepended to \f(CRPATH\fP. Shell\-function replacement code is not available to
+child processes; inline code is. BusyBox applets may bypass the wrapper;
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+\f(CRFAKE_PARAMS\fP is a single string and \f(CRFAKE_PARAMS_COUNT\fP is the number of
+arguments. There is no array;
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+\f(CRassert_matches\fP and \f(CRassert_not_matches\fP use POSIX awk extended regular
+expressions;
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+\f(CRprintf \*(Aq%b\*(Aq\fP does not interpret \f(CR\(rsuXXXX\fP. Use literal UTF\-8 or \f(CR\(rs0ooo\fP;
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+the \f(CR\-p\fP and \f(CR\-s\fP patterns are extended regular expressions;
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+\f(CRmktemp\fP is used for temporary files when available.
+.RE
 .SH "TEST FUNCTIONS"
 .sp
 \fBbash_unit\fP supports several shell oriented assertion functions.
@@ -535,7 +667,6 @@ test_can_fail() {
 .fam C
         Running test_can_fail ... FAILURE
 this test failed on purpose
-doc:2:test_can_fail()
 .fam
 .fi
 .if n .RE
@@ -573,7 +704,6 @@ test_assert_succeed() {
 .fam C
         Running test_assert_fails ... FAILURE
 this test failed, obviously
-doc:2:test_assert_fails()
         Running test_assert_succeed ... SUCCESS
 .fam
 .fi
@@ -585,6 +715,7 @@ But you probably want to assert less obvious facts.
 .nf
 .fam C
 code() {
+  rm \-f /tmp/the_file
   touch /tmp/the_file
 }
 
@@ -609,7 +740,6 @@ test_code_makes_the_file_executable() {
         Running test_code_creates_the_file ... SUCCESS
         Running test_code_makes_the_file_executable ... FAILURE
 /tmp/the_file should be executable
-doc:14:test_code_makes_the_file_executable()
 .fam
 .fi
 .if n .RE
@@ -625,8 +755,9 @@ code() {
 
 test_code_write_appropriate_content_in_the_file() {
   code
+  echo \*(Aqthis is cool\*(Aq > /tmp/the_expected_file
 
-  assert "diff <(echo \*(Aqthis is cool\*(Aq) /tmp/the_file"
+  assert "diff /tmp/the_expected_file /tmp/the_file"
 }
 .fam
 .fi
@@ -640,7 +771,6 @@ out> 1c1
 out> < this is cool
 out> \-\-\-
 out> > not so cool
-doc:8:test_code_write_appropriate_content_in_the_file()
 .fam
 .fi
 .if n .RE
@@ -688,7 +818,6 @@ test_code_does_not_write_this_in_the_file() {
         Running test_code_does_not_write_cool_in_the_file ... FAILURE
 should not write \*(Aqcool\*(Aq in /tmp/the_file
 out> not so cool
-doc:8:test_code_does_not_write_cool_in_the_file()
         Running test_code_does_not_write_this_in_the_file ... SUCCESS
 .fam
 .fi
@@ -728,7 +857,6 @@ test_code_should_fail_with_code_25() {
 .fam C
         Running test_code_should_fail_with_code_25 ... FAILURE
  expected status code 25 but was 23
-doc:6:test_code_should_fail_with_code_25()
 .fam
 .fi
 .if n .RE
@@ -764,7 +892,6 @@ test_obvious_equality_with_assert_equals(){
         Running test_obvious_inequality_with_assert_equals ... FAILURE
 a string should be another string
  expected [a string] but was [another string]
-doc:2:test_obvious_inequality_with_assert_equals()
 .fam
 .fi
 .if n .RE
@@ -799,7 +926,6 @@ test_obvious_inequality_with_assert_not_equals(){
         Running test_obvious_equality_with_assert_not_equals ... FAILURE
 a string should be different from another string
  expected different value than [a string] but was the same
-doc:2:test_obvious_equality_with_assert_not_equals()
         Running test_obvious_inequality_with_assert_not_equals ... SUCCESS
 .fam
 .fi
@@ -823,7 +949,7 @@ test_obvious_notmatching_with_assert_matches(){
   assert_matches "a str.*" "another string" "\*(Aqanother string\*(Aq should not match \*(Aqa str.*\*(Aq"
 }
 test_obvious_matching_with_assert_matches(){
-  assert_matches "a[nN].t{0,1}.*r str.*" "another string"
+  assert_matches "a[nN].t?.*r str.*" "another string"
 }
 .fam
 .fi
@@ -836,7 +962,6 @@ test_obvious_matching_with_assert_matches(){
         Running test_obvious_notmatching_with_assert_matches ... FAILURE
 \*(Aqanother string\*(Aq should not match \*(Aqa str.*\*(Aq
  expected regex [a str.*] to match [another string]
-doc:2:test_obvious_notmatching_with_assert_matches()
 .fam
 .fi
 .if n .RE
@@ -871,7 +996,6 @@ test_obvious_notmatching_with_assert_not_matches(){
         Running test_obvious_matching_with_assert_not_matches ... FAILURE
 \*(Aqa string\*(Aq should not match \*(Aqa str.*\*(Aq
  expected regex [a str.*] should not match but matched [a string]
-doc:2:test_obvious_matching_with_assert_not_matches()
         Running test_obvious_notmatching_with_assert_not_matches ... SUCCESS
 .fam
 .fi
@@ -912,7 +1036,6 @@ test_does_not_match_within_delta(){
 .fam C
         Running test_does_not_match_within_delta ... FAILURE
  expected value [5] to match [2] with a maximum delta of [2]
-doc:9:test_does_not_match_within_delta()
         Running test_matches_within_delta ... SUCCESS
 .fam
 .fi
@@ -933,7 +1056,9 @@ Asserts that the content of the file \fIactual\fP does not have any differences 
 .nf
 .fam C
 test_obvious_notmatching_with_assert_no_diff(){
-  assert_no_diff <(echo foo) <(echo bar)
+  echo foo > /tmp/the_expected_file
+  echo bar > /tmp/the_actual_file
+  assert_no_diff /tmp/the_expected_file /tmp/the_actual_file
 }
 test_obvious_matching_with_assert_assert_no_diff(){
   assert_no_diff bash_unit bash_unit
@@ -947,12 +1072,11 @@ test_obvious_matching_with_assert_assert_no_diff(){
 .fam C
         Running test_obvious_matching_with_assert_assert_no_diff ... SUCCESS
         Running test_obvious_notmatching_with_assert_no_diff ... FAILURE
- expected \*(Aqdoc\*(Aq to be identical to \*(Aqdoc\*(Aq but was different
+ expected \*(Aq/tmp/the_actual_file\*(Aq to be identical to \*(Aq/tmp/the_expected_file\*(Aq but was different
 out> 1c1
 out> < foo
 out> \-\-\-
 out> > bar
-doc:2:test_obvious_notmatching_with_assert_no_diff()
 .fam
 .fi
 .if n .RE
@@ -1135,41 +1259,19 @@ hello world
 .fi
 .if n .RE
 .sp
-Be careful however that your _ps function is not exported to sub\-processes. It means that, depending on how your code under test works, _ps may not be defined in the context where ps will be called. For instance:
+A shell\-function replacement is only available to the current shell and its
+subshells. A child process (for example \f(CRsh \-c my_command\fP) uses the executable
+wrapper created by \fBfake\fP, which contains the inline replacement code. If the
+replacement is a function name, the wrapper cannot call it. Use inline code
+when the fake must be visible to a child process. Avoid faking BusyBox applets
+such as \f(CRps\fP in that example: the applet can run without going through \f(CRPATH\fP.
 .sp
 .if n .RS 4
 .nf
 .fam C
-_ps() {
-  echo hello world
-}
-fake ps _ps
+fake my_command \*(Aqecho hello world\*(Aq
 
-bash \-c ps
-.fam
-.fi
-.if n .RE
-.sp
-.if n .RS 4
-.nf
-.fam C
-environment: line 1: _ps: command not found
-.fam
-.fi
-.if n .RE
-.sp
-It depends on your code under test but it is safer to just export functions needed by your fake so that they are available in sub\-processes:
-.sp
-.if n .RS 4
-.nf
-.fam C
-_ps() {
-  echo hello world
-}
-export \-f _ps
-fake ps _ps
-
-bash \-c ps
+sh \-c my_command
 .fam
 .fi
 .if n .RE
@@ -1182,23 +1284,24 @@ hello world
 .fi
 .if n .RE
 .sp
-\fBfake\fP is also limited by the fact that it defines a \fIbash\fP function to
-override the actual command. In some context the command can not be
-overridden by a function. For instance if your code under test relies on \fIexec\fP to launch \fIps\fP, \fBfake\fP will have no effect.
+\fBfake\fP is also limited by the fact that it defines a shell function and a
+\f(CRPATH\fP wrapper to override the actual command. In some contexts the command
+cannot be overridden by a function or a wrapper. For instance if your code
+under test relies on \fIexec\fP to launch \fIps\fP, \fBfake\fP may have no effect.
+BusyBox applets can also bypass the wrapper.
 .sp
 \fBfake\fP may also imply strange behaviors from bash_unit when you try to
-fake really basic stuff. bash_unit tries to be as much immune to this as
-possible but there are some limits. Especially and as surprising as it
-might seem, bash allows creating functions named after builtin commands
-and bash_unit won\(cqt resist that kind of situation. So, for instance, do
-not try to fake: \f(CRexit\fP; \f(CRlocal\fP; \f(CRtrap\fP; \f(CReval\fP; \f(CRexport\fP; \f(CRif\fP; \f(CRthen\fP; \f(CRelse\fP; \f(CRfi\fP; \f(CRwhile\fP; \f(CRdo\fP; \f(CRdone\fP; \f(CR$\fP; \f(CRecho\fP; \f(CR[\fP (I know, this is not a builtin but don\(cqt).
+fake really basic stuff. bash_unit tries to be as immune to this as
+possible but there are some limits. Do not try to fake special builtins or
+shell syntax: \f(CRexit\fP; \f(CRtrap\fP; \f(CReval\fP; \f(CRexport\fP; \f(CRif\fP; \f(CRthen\fP; \f(CRelse\fP; \f(CRfi\fP;
+\f(CRwhile\fP; \f(CRdo\fP; \f(CRdone\fP; \f(CR.\fP; \f(CR[\fP.
 .SS "\fBfake\fP parameters"
 .sp
-\fBfake\fP stores parameters given to the fake in the global variable \fIFAKE_PARAMS\fP so that you can use them inside your fake.
+\fBfake\fP stores parameters given to the fake in the global variable \fIFAKE_PARAMS\fP so that you can use them inside your fake. \fIFAKE_PARAMS\fP is a single space\-separated string; \fIFAKE_PARAMS_COUNT\fP contains the number of parameters.
 .sp
 It may be useful if you need to adapt the behavior on the given parameters.
 .sp
-It can also help in asserting the values of these parameters ... but this may be quite tricky.
+It can also help in asserting the values of these parameters .\|.\|. but this may be quite tricky.
 .sp
 For instance, in our previous code that checks apache is running, we have an issue since our code does not use \fIps\fP with the appropriate parameters. So we will try to check that parameters given to ps are \fIax\fP.
 .sp
@@ -1219,9 +1322,8 @@ test_code_gives_ps_appropriate_parameters() {
 24162 pts/7\&    00:00:00 ps
  8387 ?\&            0:00 /usr/sbin/apache2 \-k start
 EOF
-    assert_equals ax "${FAKE_PARAMS[@]}"
+    assert_equals ax "$FAKE_PARAMS"
   }
-  export \-f _ps
   fake ps _ps
 
   code >/dev/null
@@ -1230,7 +1332,7 @@ EOF
 .fi
 .if n .RE
 .sp
-This test calls \fIcode\fP, which calls \fIps\fP, which is actually implemented by \fI_ps\fP. Since \fIcode\fP does not use \fIax\fP but only \fIa\fP as parameters, this test should fail. But ...
+This test calls \fIcode\fP, which calls \fIps\fP, which is actually implemented by \fI_ps\fP. Since \fIcode\fP does not use \fIax\fP but only \fIa\fP as parameters, this test should fail. But .\|.\|.
 .sp
 .if n .RS 4
 .nf
@@ -1252,9 +1354,9 @@ code() {
 .fi
 .if n .RE
 .sp
-With bash, the result code of a pipeline equals the result code of the last command of the pipeline. The last command is \fIgrep\fP and since grep succeeds, the failure of \fI_ps\fP is lost and our test succeeds. We have only succeeded in messing with the test output, nothing more.
+With POSIX shells, the result code of a pipeline equals the result code of the last command of the pipeline. The last command is \fIgrep\fP and since grep succeeds, the failure of \fI_ps\fP is lost and our test succeeds. We have only succeeded in messing with the test output, nothing more.
 .sp
-An alternative may be to activate bash \fIpipefail\fP option but this may introduce unwanted side effects. We can also simply not output anything in \fI_ps\fP so that \fIgrep\fP fails:
+POSIX has no \fIpipefail\fP option. We can also simply not output anything in \fI_ps\fP so that \fIgrep\fP fails:
 .sp
 .if n .RS 4
 .nf
@@ -1265,9 +1367,8 @@ code() {
 
 test_code_gives_ps_appropriate_parameters() {
   _ps() {
-    assert_equals ax "${FAKE_PARAMS[@]}"
+    assert_equals ax "$FAKE_PARAMS"
   }
-  export \-f _ps
   fake ps _ps
 
   code >/dev/null
@@ -1303,9 +1404,8 @@ code() {
 
 test_code_gives_ps_appropriate_parameters() {
   _ps() {
-    echo ${FAKE_PARAMS[@]} > /tmp/fake_params
+    echo $FAKE_PARAMS > /tmp/fake_params
   }
-  export \-f _ps
   fake ps _ps
 
   code || true
@@ -1330,7 +1430,6 @@ that \fIcode\fP will fail and write this to ignore the error: \f(CRcode || true\
 .fam C
         Running test_code_gives_ps_appropriate_parameters ... FAILURE
  expected [ax] but was [a]
-doc:14:test_code_gives_ps_appropriate_parameters()
 .fam
 .fi
 .if n .RE
@@ -1345,7 +1444,7 @@ code() {
 }
 
 test_code_gives_ps_appropriate_parameters() {
-  fake ps \*(Aqecho ${FAKE_PARAMS[@]} >/tmp/fake_params\*(Aq
+  fake ps \*(Aqecho $FAKE_PARAMS >/tmp/fake_params\*(Aq
 
   code || true
 
@@ -1364,40 +1463,12 @@ setup() {
 .fam C
         Running test_code_gives_ps_appropriate_parameters ... FAILURE
  expected [ax] but was [a]
-doc:10:test_code_gives_ps_appropriate_parameters()
 .fam
 .fi
 .if n .RE
 .sp
-Finally, we can avoid the \fI/tmp/fake_params\fP temporary file by using \fIcoproc\fP:
-.sp
-.if n .RS 4
-.nf
-.fam C
-code() {
-  ps a | grep apache
-}
-
-test_get_data_from_fake() {
-  #Fasten you seat belt ...
-  coproc cat
-  exec {test_channel}>&${COPROC[1]}
-  fake ps \*(Aqecho ${FAKE_PARAMS[@]} >&$test_channel\*(Aq
-
-  code || true
-
-  assert_equals ax "$(head \-n1 <&${COPROC[0]})"
-}
-.fam
-.fi
-.if n .RE
-.sp
-.if n .RS 4
-.nf
-.fam C
-        Running test_get_data_from_fake ... FAILURE
- expected [ax] but was [a]
-doc:13:test_get_data_from_fake()
-.fam
-.fi
-.if n .RE
+The \fIcoproc\fP and file\-descriptor examples from the Bash version of
+\fBbash_unit\fP are not portable. If you need to capture data from a fake
+without a temporary file, create a named pipe with \f(CRmkfifo\fP and read it from
+the test. Remember that a pipeline runs in a subshell, so write to the pipe
+before the consuming command finishes.

@@ -84,7 +84,7 @@ repos:
         stages: [manual]
         name: Run tests
         language: system
-        entry: bash -c "./bash_unit tests/*"
+        entry: sh -c "./bash_unit tests/*"
         pass_filenames: false
 
   # This is how one can use bash_unit with pre-commit

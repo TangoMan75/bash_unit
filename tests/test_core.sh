@@ -1,14 +1,15 @@
-#!/usr/bin/env bash
+#!/bin/sh
 
 # shellcheck disable=2317  # Unreachable code
+# shellcheck disable=2329  # Called indirectly by fake() and notifications.
 
 test_fail_fails() {
   with_bash_unit_muted fail && \
   (
-    echo "FAILURE: fail must fail !!!"
+    command printf '%s\n' "FAILURE: fail must fail !!!"
     exit 1
   ) || \
-  echo "OK" > /dev/null
+  command printf '%s\n' "OK" > /dev/null
 }
 
 #fail can now be used in the following tests
@@ -56,13 +57,13 @@ test_assert_matches_fails_when_not_matching() {
 
 test_assert_matches_succeed_when_matching() {
   assert \
-    "assert_matches 't.to{0,1} t[Aa].*ta$' 'toto tata'"\
+    "assert_matches 't.to? t[Aa].*ta$' 'toto tata'"\
     'assert_matches should succeed'
 }
 
 test_assert_not_matches_fails_when_matching() {
   assert_fails \
-    "with_bash_unit_muted assert_not_matches 't.to{0,1} t[Aa].*ta$' 'toto tata'" \
+    "with_bash_unit_muted assert_not_matches 't.to? t[Aa].*ta$' 'toto tata'" \
     "assert_not_matches should fail"
 }
 
@@ -115,15 +116,25 @@ test_assert_within_delta_fails() {
 }
 
 test_assert_no_diff_succeeds_when_no_diff() {
+  _expected=$(__bu_mktemp) || fail 'could not create temporary file'
+  _actual=$(__bu_mktemp) || fail 'could not create temporary file'
+  command printf 'foo\n' > "$_expected"
+  command printf 'foo\n' > "$_actual"
   assert \
-    "assert_no_diff <(echo foo) <(echo foo)" \
+    "assert_no_diff '$_expected' '$_actual'" \
     "assert_no_diff should succeed"
+  "$RM" -f "$_expected" "$_actual"
 }
 
 test_assert_no_diff_fails_when_diff() {
+  _expected=$(__bu_mktemp) || fail 'could not create temporary file'
+  _actual=$(__bu_mktemp) || fail 'could not create temporary file'
+  command printf 'foo\n' > "$_expected"
+  command printf 'bar\n' > "$_actual"
   assert_fails \
-    "assert_no_diff <(echo foo) <(echo bar)" \
+    "assert_no_diff '$_expected' '$_actual'" \
     "assert_no_diff should fail"
+  "$RM" -f "$_expected" "$_actual"
 }
 
 test_fail_prints_failure_message() {
@@ -131,11 +142,6 @@ test_fail_prints_failure_message() {
 
   assert_equals 'failure message' "$message" \
     "unexpected error message"
-}
-
-test_fail_prints_where_is_error() {
-  assert_equals "${BASH_SOURCE[0]}:${LINENO}:${FUNCNAME[0]}()" \
-    "$(with_bash_unit_stack fail | last_line)"
 }
 
 test_assert_status_code_succeeds() {
@@ -152,7 +158,6 @@ test_assert_shows_stderr_on_failure() {
   message="$(with_bash_unit_err \
     assert 'echo some error message >&2; echo some ok message; echo another ok message; exit 2'
   )" || true
-  # )"
 
   assert_equals "\
 some error message" \
@@ -163,7 +168,6 @@ test_assert_shows_stdout_on_failure() {
   message="$(with_bash_unit_out \
     assert 'echo some error message >&2; echo some ok message; echo another ok message; exit 2'
   )" || true
-  # )"
 
   assert_equals "\
 some ok message
@@ -182,28 +186,27 @@ test_fake_can_fake_inline() {
     "$(fake ps echo expected ; ps)"
 }
 
-test_fake_exports_faked_in_subshells() {
-  fake ps echo expected
+test_fake_is_visible_to_child_processes() {
+  fake my_fake_command echo expected
   assert_equals \
     expected \
-    "$( bash -c ps )"
+    "$(sh -c my_fake_command)"
 }
 
 test_fake_transmits_params_to_fake_code() {
-  function _ps() {
+  _ps() {
     assert_equals "aux" "$FAKE_PARAMS"
   }
-  export -f _ps
   fake ps _ps
 
   ps aux
 }
 
-test_fake_transmits_params_to_fake_code_as_array() {
-  function _ps() {
-    assert_equals "1" "${#FAKE_PARAMS[@]}"
+test_fake_transmits_params_to_fake_code_as_string() {
+  _ps() {
+    assert_equals "1" "$FAKE_PARAMS_COUNT"
+    assert_equals "hello world" "$FAKE_PARAMS"
   }
-  export -f _ps
   fake ps _ps
 
   ps "hello world"
@@ -225,30 +228,36 @@ test_should_pretty_format_even_when_LANG_is_unset() {
   assert "echo foo | pretty_format GREEN I"
 }
 
-test_should_pretty_format_even_with_pipefail_set() {
-  # pretty_success must not fail when alt_symbol is empty with pipefail set.
+test_should_pretty_format_even_without_alt_symbol() {
+  # pretty_success must not fail when alt_symbol is empty.
   (
-    set -o pipefail
     unset LANG
     assert "echo foo | pretty_success"
   )
 }
 
-if [[ "${STICK_TO_CWD:-}" != true ]]
+test_shuffle_keeps_every_line() {
+  # -r relies on shuffle: it must be a permutation, not a filter. Use the
+  # resolved sort because setup() fakes it.
+  assert_equals "a b c d " \
+    "$(command printf '%s\n' a b c d | shuffle | "$SORT" | tr '\n' ' ')"
+}
+
+if [ "${STICK_TO_CWD:-}" != true ]
 then
   # do not test for cwd if STICK_TO_CWD is true
   test_bash_unit_changes_cwd_to_current_test_file_directory() {
-    assert "ls ../tests/$(basename "${BASH_SOURCE[0]}")" \
+    assert "ls ../tests/$(basename "$BASH_UNIT_TEST_FILE")" \
       "bash_unit should change current working directory to match the directory of the currently running test"
   }
 
   #the following assertion is out of any test on purpose
-  assert "ls ../tests/$(basename "${BASH_SOURCE[0]}")" \
+  assert "ls ../tests/$(basename "$BASH_UNIT_TEST_FILE")" \
   "bash_unit should change current working directory to match the directory of the currently running test before sourcing test file"
 fi
 
 setup() {
-  # enforce bash variable controls during core tests
+  # enforce POSIX variable controls during core tests
   # this way we know that people using this enforcement
   # in their own code can still rely on bash_unit
   set -u
@@ -259,15 +268,13 @@ setup() {
   fake sed :
   fake grep :
   fake printf :
+  fake awk :
+  fake sort :
 }
 
 line() {
   line_nb=$1
   tail -n +"$line_nb" | head -1
-}
-
-last_line() {
-  tail -1
 }
 
 with_bash_unit_muted() {
@@ -286,22 +293,15 @@ with_bash_unit_log() {
   with_bash_unit_notifications_muted -l "$@"
 }
 
-with_bash_unit_stack() {
-  with_bash_unit_notifications_muted -s "$@"
-}
-
 with_bash_unit_notifications_muted() {
   (
     mute
-    unset OPTIND
-    while getopts "lsoe" option
+    OPTIND=1
+    while getopts "loe" option
     do
       case "$option" in
         l)
           unmute_logs
-          ;;
-        s)
-          unmute_stack
           ;;
         o)
           unmute_out
@@ -321,15 +321,11 @@ with_bash_unit_notifications_muted() {
 }
 
 unmute_logs() {
-  notify_suite_starting() { echo "Running tests in $1" ; }
-  notify_test_starting () { echo -e -n "\tRunning $1... " ; }
-  notify_test_succeeded() { echo "SUCCESS" ; }
-  notify_test_failed   () { echo "FAILURE" ; }
-  notify_message       () { echo "$1" ; }
-}
-
-unmute_stack() {
-  notify_stack() { "$CAT" ; }
+  notify_suite_starting() { command printf 'Running tests in %s\n' "$1" ; }
+  notify_test_starting () { command printf '\tRunning %s... ' "$1" ; }
+  notify_test_succeeded() { command printf 'SUCCESS\n' ; }
+  notify_test_failed   () { command printf 'FAILURE\n' ; }
+  notify_message       () { command printf '%s\n' "$1" ; }
 }
 
 unmute_out() {
@@ -346,7 +342,6 @@ mute() {
   notify_test_succeeded() { : ; }
   notify_test_failed   () { : ; }
   notify_message       () { : ; }
-  notify_stack         () { $CAT >/dev/null ; }
   notify_stdout        () { : ; }
   notify_stderr        () { : ; }
   notify_suites_succeeded () { : ; }

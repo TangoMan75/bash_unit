@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 
 test_bash_unit_accepts_tap_format_option() {
   assert "$BASH_UNIT -f tap"
@@ -27,7 +27,6 @@ test_tap_format_for_one_failing_test() {
 "\
 # Running tests in code
 not ok - test_not_ok
-# ./code:2:test_not_ok()
 1..1" \
 "$(bash_unit_out_for_code <<EOF
   test_not_ok() {
@@ -74,7 +73,6 @@ test_tap_format_for_failing_test_with_stdout_stderr_outputs() {
 not ok - test_not_ok
 # out> message on stdout
 # err> message on stderr
-# ./code:2:test_not_ok()
 1..1" \
 "$(bash_unit_out_for_code <<EOF
   test_not_ok() {
@@ -90,7 +88,6 @@ test_assertion_message_is_tap_formatted() {
 # Running tests in code
 not ok - test_not_ok
 # obvious failure
-# ./code:2:test_not_ok()
 1..1" \
 "$(bash_unit_out_for_code <<EOF
   test_not_ok() {
@@ -107,7 +104,6 @@ test_multi_lines_assertion_message_is_tap_formatted() {
 not ok - test_not_ok
 # obvious failure
 # on multiple lines
-# ./code:2:test_not_ok()
 1..1" \
 "$(bash_unit_out_for_code <<EOF
   test_not_ok() {
@@ -117,8 +113,25 @@ EOF
 )"
 }
 
+setup() {
+  __tap_tmpdir=$(mktemp -d) || fail "could not create temporary directory"
+}
+
+teardown() {
+  "$RM" -rf "$__tap_tmpdir"
+}
+
+new_test_file() {
+  __tap_file=$(mktemp "$__tap_tmpdir/test.XXXXXX") ||
+    fail "could not create temporary file"
+  "$CAT" > "$__tap_file"
+  command printf '%s\n' "$__tap_file"
+}
+
 bash_unit_out_for_code() {
-  $BASH_UNIT -f tap <(cat) | sed -e 's:/dev/fd/[0-9]*:code:' -e 's/[0-9]*:/code:/'
+  __tap_code_file=$(new_test_file)
+  $BASH_UNIT -f tap "$__tap_code_file" |
+    "$SED" -e "s|$__tap_code_file|code|g"
 }
 
 BASH_UNIT="eval FORCE_COLOR=false ../bash_unit"
