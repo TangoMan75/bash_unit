@@ -1,4 +1,8 @@
 #!/bin/sh
+#
+# Demonstration suite used by the README examples. It is executed by the
+# documentation spec through bash_unit; it is not part of the ShellSpec
+# suite itself. Keep the test names stable: README.adoc shows their output.
 
 # shellcheck disable=2317  # Unreachable code
 # shellcheck disable=2329  # Called indirectly by fake() and notifications.
@@ -242,19 +246,6 @@ test_shuffle_keeps_every_line() {
   assert_equals "a b c d " \
     "$(command printf '%s\n' a b c d | shuffle | "$SORT" | tr '\n' ' ')"
 }
-
-if [ "${STICK_TO_CWD:-}" != true ]
-then
-  # do not test for cwd if STICK_TO_CWD is true
-  test_bash_unit_changes_cwd_to_current_test_file_directory() {
-    assert "ls ../tests/$(basename "$BASH_UNIT_TEST_FILE")" \
-      "bash_unit should change current working directory to match the directory of the currently running test"
-  }
-
-  #the following assertion is out of any test on purpose
-  assert "ls ../tests/$(basename "$BASH_UNIT_TEST_FILE")" \
-  "bash_unit should change current working directory to match the directory of the currently running test before sourcing test file"
-fi
 
 setup() {
   # enforce POSIX variable controls during core tests

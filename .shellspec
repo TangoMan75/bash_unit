@@ -1,0 +1,5 @@
+--default-path spec
+--execdir @project
+--pattern '*_spec.sh'
+--helperdir spec
+--require spec_helper

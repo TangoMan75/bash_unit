@@ -300,7 +300,7 @@ To run tests, simply call \fBbash_unit\fP with all your tests files as parameter
 .if n .RS 4
 .nf
 .fam C
-\&./bash_unit tests/test_core.sh
+\&./bash_unit spec/fixtures/demo_tests.sh
 .fam
 .fi
 .if n .RE
@@ -308,7 +308,7 @@ To run tests, simply call \fBbash_unit\fP with all your tests files as parameter
 .if n .RS 4
 .nf
 .fam C
-Running tests in tests/test_core.sh
+Running tests in spec/fixtures/demo_tests.sh
         Running test_assert_equals_fails_when_not_equal ... SUCCESS
         Running test_assert_equals_succeed_when_equal ... SUCCESS
         Running test_assert_fails ... SUCCESS
@@ -352,7 +352,7 @@ functions against this pattern.
 .if n .RS 4
 .nf
 .fam C
-\&./bash_unit \-p fail_fails \-p assert tests/test_core.sh
+\&./bash_unit \-p fail_fails \-p assert spec/fixtures/demo_tests.sh
 .fam
 .fi
 .if n .RE
@@ -360,7 +360,7 @@ functions against this pattern.
 .if n .RS 4
 .nf
 .fam C
-Running tests in tests/test_core.sh
+Running tests in spec/fixtures/demo_tests.sh
         Running test_assert_equals_fails_when_not_equal ... SUCCESS
         Running test_assert_equals_succeed_when_equal ... SUCCESS
         Running test_assert_fails ... SUCCESS
@@ -393,7 +393,7 @@ as parameter and mark as skipped any test function which matches this pattern.
 .if n .RS 4
 .nf
 .fam C
-\&./bash_unit \-p fail_fails \-p assert \-s no \-s status tests/test_core.sh
+\&./bash_unit \-p fail_fails \-p assert \-s no \-s status spec/fixtures/demo_tests.sh
 .fam
 .fi
 .if n .RE
@@ -401,7 +401,7 @@ as parameter and mark as skipped any test function which matches this pattern.
 .if n .RS 4
 .nf
 .fam C
-Running tests in tests/test_core.sh
+Running tests in spec/fixtures/demo_tests.sh
         Running test_assert_equals_fails_when_not_equal ... SKIPPED
         Running test_assert_matches_fails_when_not_matching ... SKIPPED
         Running test_assert_no_diff_fails_when_diff ... SKIPPED
@@ -436,7 +436,7 @@ output with the \fI\-f\fP option.
 .if n .RS 4
 .nf
 .fam C
-\&./bash_unit \-f tap tests/test_core.sh
+\&./bash_unit \-f tap spec/fixtures/demo_tests.sh
 .fam
 .fi
 .if n .RE
@@ -444,7 +444,7 @@ output with the \fI\-f\fP option.
 .if n .RS 4
 .nf
 .fam C
-# Running tests in tests/test_core.sh
+# Running tests in spec/fixtures/demo_tests.sh
 ok \- test_assert_equals_fails_when_not_equal
 ok \- test_assert_equals_succeed_when_equal
 ok \- test_assert_fails

@@ -176,13 +176,16 @@ repos:
 == How to run tests
 
 To run tests, simply call *bash_unit* with all your tests files as parameter. For instance to run some *bash_unit* tests, from *bash_unit* directory:
+// The examples in this section run a demonstration suite kept with the
+// documentation. The project's own unit tests are ShellSpec specs, see
+// CONTRIBUTING_CODE.md.
 
 ```test
-./bash_unit tests/test_core.sh
+./bash_unit spec/fixtures/demo_tests.sh
 ```
 
 ```output
-Running tests in tests/test_core.sh
+Running tests in spec/fixtures/demo_tests.sh
 	Running test_assert_equals_fails_when_not_equal ... SUCCESS
 	Running test_assert_equals_succeed_when_equal ... SUCCESS
 	Running test_assert_fails ... SUCCESS
@@ -222,11 +225,11 @@ _-p_ option. This option accepts a pattern as parameter and filters test
 functions against this pattern.
 
 ```test
-./bash_unit -p fail_fails -p assert tests/test_core.sh
+./bash_unit -p fail_fails -p assert spec/fixtures/demo_tests.sh
 ```
 
 ```output
-Running tests in tests/test_core.sh
+Running tests in spec/fixtures/demo_tests.sh
 	Running test_assert_equals_fails_when_not_equal ... SUCCESS
 	Running test_assert_equals_succeed_when_equal ... SUCCESS
 	Running test_assert_fails ... SUCCESS
@@ -255,11 +258,11 @@ You can combine the _-p_ option with _-s_ to skip some of the tests. This option
 as parameter and mark as skipped any test function which matches this pattern.
 
 ```test
-./bash_unit -p fail_fails -p assert -s no -s status tests/test_core.sh
+./bash_unit -p fail_fails -p assert -s no -s status spec/fixtures/demo_tests.sh
 ```
 
 ```output
-Running tests in tests/test_core.sh
+Running tests in spec/fixtures/demo_tests.sh
 	Running test_assert_equals_fails_when_not_equal ... SKIPPED
 	Running test_assert_matches_fails_when_not_matching ... SKIPPED
 	Running test_assert_no_diff_fails_when_diff ... SKIPPED
@@ -288,11 +291,11 @@ Overall result: SUCCESS
 output with the _-f_ option.
 
 ```test
-./bash_unit -f tap tests/test_core.sh
+./bash_unit -f tap spec/fixtures/demo_tests.sh
 ```
 
 ```output
-# Running tests in tests/test_core.sh
+# Running tests in spec/fixtures/demo_tests.sh
 ok - test_assert_equals_fails_when_not_equal
 ok - test_assert_equals_succeed_when_equal
 ok - test_assert_fails

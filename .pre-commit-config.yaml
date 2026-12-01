@@ -14,7 +14,7 @@ repos:
       - id: check-merge-conflict
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
-        exclude: ^tests/test_.*$
+        exclude: ^(tests/test_.*|spec/fixtures/.*)$
       - id: fix-byte-order-marker
       - id: check-case-conflict
 
@@ -25,7 +25,7 @@ repos:
   #   rev: v6.2.1
   #   hooks:
   #     - id: beautysh
-  #       exclude: (?x)^(tests/test_(.*))$
+  #       exclude: (?x)^(spec/fixtures/.*)$
   #       args: [-i, "2"]
 
   # Run local script
@@ -77,14 +77,15 @@ repos:
       - id: shellcheck
         args: [-W, '100']
 
-  # Run tests
+  # Run tests. This manual hook requires ShellSpec on PATH; see
+  # CONTRIBUTING_CODE.md for installation instructions.
   - repo: local
     hooks:
       - id: tests
         stages: [manual]
         name: Run tests
         language: system
-        entry: sh -c "./bash_unit tests/*"
+        entry: sh -c "shellspec --shell sh"
         pass_filenames: false
 
   # This is how one can use bash_unit with pre-commit
