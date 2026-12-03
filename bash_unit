@@ -117,23 +117,31 @@ __bu_print() {
   fi
 }
 
+# Windows shells and BusyBox-w32 do not necessarily have /tmp. They do
+# normally export TMP or TEMP, so honor those before falling back to /tmp.
+__bu_tmp_base=${TMPDIR:-${TMP:-${TEMP:-/tmp}}}
+
 __bu_mktemp_dir() {
   if [ -n "$MKTEMP" ]; then
-    "$MKTEMP" -d "${TMPDIR:-/tmp}/bash_unit.XXXXXX"
-  else
-    __bu_md_counter=0
-    while :; do
-      __bu_md_counter=$((__bu_md_counter + 1))
-      __bu_md_dir="${TMPDIR:-/tmp}/bash_unit.$$.$__bu_md_counter"
-      if (umask 077; "$MKDIR" "$__bu_md_dir") 2>/dev/null; then
-        __bu_print '%s\n' "$__bu_md_dir"
-        return 0
-      fi
-      if [ ! -e "$__bu_md_dir" ]; then
-        return 1
-      fi
-    done
+    if __bu_md_dir=$("$MKTEMP" -d "$__bu_tmp_base/bash_unit.XXXXXX") &&
+       [ -n "$__bu_md_dir" ]; then
+      __bu_print '%s\n' "$__bu_md_dir"
+      return 0
+    fi
   fi
+
+  __bu_md_counter=0
+  while :; do
+    __bu_md_counter=$((__bu_md_counter + 1))
+    __bu_md_dir="${__bu_tmp_base}/bash_unit.$$.$__bu_md_counter"
+    if (umask 077; "$MKDIR" "$__bu_md_dir") 2>/dev/null; then
+      __bu_print '%s\n' "$__bu_md_dir"
+      return 0
+    fi
+    if [ ! -e "$__bu_md_dir" ]; then
+      return 1
+    fi
+  done
 }
 
 __bu_md_counter=0
@@ -153,26 +161,30 @@ TEST_COUNT_FILE="$BASH_UNIT_TMP_DIR/test_count"
 
 __bu_mktemp() {
   if [ -n "$MKTEMP" ]; then
-    "$MKTEMP" "$BASH_UNIT_TMP_DIR/file.XXXXXX"
-  else
-    # Create a directory atomically, then a file inside it. The counter
-    # starts at zero in every subshell, so an existing entry is simply
-    # skipped.
-    __bu_mt_counter=0
-    while :; do
-      __bu_mt_counter=$((__bu_mt_counter + 1))
-      __bu_mt_dir="$BASH_UNIT_TMP_DIR/entry.$$.$__bu_mt_counter"
-      if (umask 077; "$MKDIR" "$__bu_mt_dir") 2>/dev/null; then
-        __bu_mt_file="$__bu_mt_dir/file"
-        : > "$__bu_mt_file" || return 1
-        __bu_print '%s\n' "$__bu_mt_file"
-        return 0
-      fi
-      if [ ! -e "$__bu_mt_dir" ]; then
-        return 1
-      fi
-    done
+    if __bu_mt_file=$("$MKTEMP" "$BASH_UNIT_TMP_DIR/file.XXXXXX") &&
+       [ -n "$__bu_mt_file" ]; then
+      __bu_print '%s\n' "$__bu_mt_file"
+      return 0
+    fi
   fi
+
+  # Create a directory atomically, then a file inside it. The counter
+  # starts at zero in every subshell, so an existing entry is simply
+  # skipped.
+  __bu_mt_counter=0
+  while :; do
+    __bu_mt_counter=$((__bu_mt_counter + 1))
+    __bu_mt_dir="$BASH_UNIT_TMP_DIR/entry.$$.$__bu_mt_counter"
+    if (umask 077; "$MKDIR" "$__bu_mt_dir") 2>/dev/null; then
+      __bu_mt_file="$__bu_mt_dir/file"
+      : > "$__bu_mt_file" || return 1
+      __bu_print '%s\n' "$__bu_mt_file"
+      return 0
+    fi
+    if [ ! -e "$__bu_mt_dir" ]; then
+      return 1
+    fi
+  done
 }
 
 # Tests defined at run time (for example with eval) cannot be found by

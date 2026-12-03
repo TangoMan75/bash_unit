@@ -172,7 +172,7 @@ jobs:
         prepare: pkg install -y git
         run: |
           git clone https://github.com/shellspec/shellspec.git "$HOME/.local/shellspec"
-          git -C "$HOME/.local/shellspec" checkout --detach "$SHELLSPEC_REVISION"
+          git -C "$HOME/.local/shellspec" checkout --detach "${{ env.SHELLSPEC_REVISION }}"
           TEST_SHELL=sh sh "$HOME/.local/shellspec/shellspec" \
             --shell sh --format documentation
 
@@ -204,7 +204,7 @@ jobs:
           fi
         run: |
           git clone https://github.com/shellspec/shellspec.git "$HOME/.local/shellspec"
-          git -C "$HOME/.local/shellspec" checkout --detach "$SHELLSPEC_REVISION"
+          git -C "$HOME/.local/shellspec" checkout --detach "${{ env.SHELLSPEC_REVISION }}"
           TEST_SHELL=sh sh "$HOME/.local/shellspec/shellspec" \
             --shell sh --format documentation
 
@@ -220,7 +220,7 @@ jobs:
         prepare: pkg_add git
         run: |
           git clone https://github.com/shellspec/shellspec.git "$HOME/.local/shellspec"
-          git -C "$HOME/.local/shellspec" checkout --detach "$SHELLSPEC_REVISION"
+          git -C "$HOME/.local/shellspec" checkout --detach "${{ env.SHELLSPEC_REVISION }}"
           TEST_SHELL=ksh sh "$HOME/.local/shellspec/shellspec" \
             --shell ksh --format documentation
 
@@ -243,14 +243,13 @@ jobs:
       run: |
         git clone https://github.com/shellspec/shellspec.git "$HOME/.local/shellspec"
         git -C "$HOME/.local/shellspec" checkout --detach "$SHELLSPEC_REVISION"
-        mkdir -p "$HOME/.local/bin"
-        ln -sf "$HOME/.local/shellspec/shellspec" "$HOME/.local/bin/shellspec"
-        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
     - name: Unit testing with bash
       env:
         TEST_SHELL: bash
-      run: shellspec --shell "$TEST_SHELL" --format documentation
+      # Git Bash may copy the shellspec script instead of creating a symlink,
+      # which makes it look for lib/ next to the copy. Run the real path.
+      run: '"$HOME/.local/shellspec/shellspec" --shell "$TEST_SHELL" --format documentation'
 
   # BusyBox-w32 cannot run the full Unix unit suite. The smoke spec checks
   # the parts of bash_unit that only need the POSIX shell and committed
@@ -294,10 +293,16 @@ jobs:
       run: |
         set "PATH=C:\bin;%PATH%"
         set "TEST_SHELL=sh"
+        rem BusyBox-w32 has no /tmp; point its temporary files at Windows' temp.
+        rem Use forward slashes because the busybox-w32 shell prefers them.
+        set "TMPDIR=%TEMP:\=/%"
         busybox.exe sh C:\shellspec\shellspec --shell sh --format documentation spec/smoke_spec.sh
 
   macos:
-    runs-on: macos-latest
+    # macos-latest is arm64 and can sit in the queue for a long time when
+    # Apple Silicon capacity is tight. The suite only needs POSIX shells, so
+    # use the Intel image, which is less contended.
+    runs-on: macos-26-intel
     steps:
     - uses: actions/checkout@v7
 

@@ -438,9 +438,12 @@ EOF
     The output should include '1..1'
   End
 
+  # Alpine's dash corrupts literal multi-byte characters in here documents
+  # when LC_ALL=C.UTF-8, so write the check mark as a printf escape. bash_unit
+  # expands it with printf %b, which is what this example exercises.
   It 'renders unicode characters and newlines'
     test_file=$(new_test_file <<'EOF'
-test_escape() { fail "Symbol: ✓\nMultiline message" ; }
+test_escape() { fail "Symbol: \0342\0234\0223\nMultiline message" ; }
 EOF
     )
     When run script "$BASH_UNIT" "$test_file"
@@ -452,7 +455,7 @@ EOF
 
   It 'renders unicode characters and newlines in TAP format'
     test_file=$(new_test_file <<'EOF'
-test_escape() { fail "Symbol: ✓\nMultiline message" ; }
+test_escape() { fail "Symbol: \0342\0234\0223\nMultiline message" ; }
 EOF
     )
     When run script "$BASH_UNIT" -f tap "$test_file"
