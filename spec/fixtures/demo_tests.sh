@@ -3,17 +3,21 @@
 # Demonstration suite used by the README examples. It is executed by the
 # documentation spec through bash_unit; it is not part of the ShellSpec
 # suite itself. Keep the test names stable: README.adoc shows their output.
+#
+# setup() fakes the basic commands, so the tests use bash_unit's resolved
+# helpers (__bu_print, $CAT, $SORT) instead of looking commands up on PATH.
 
 # shellcheck disable=2317  # Unreachable code
 # shellcheck disable=2329  # Called indirectly by fake() and notifications.
 
 test_fail_fails() {
+  # shellcheck disable=2015  # C reports when fail does not fail.
   with_bash_unit_muted fail && \
   (
-    command printf '%s\n' "FAILURE: fail must fail !!!"
+    __bu_print '%s\n' "FAILURE: fail must fail !!!"
     exit 1
   ) || \
-  command printf '%s\n' "OK" > /dev/null
+  __bu_print '%s\n' "OK" > /dev/null
 }
 
 #fail can now be used in the following tests
@@ -122,8 +126,8 @@ test_assert_within_delta_fails() {
 test_assert_no_diff_succeeds_when_no_diff() {
   _expected=$(__bu_mktemp) || fail 'could not create temporary file'
   _actual=$(__bu_mktemp) || fail 'could not create temporary file'
-  command printf 'foo\n' > "$_expected"
-  command printf 'foo\n' > "$_actual"
+  __bu_print 'foo\n' > "$_expected"
+  __bu_print 'foo\n' > "$_actual"
   assert \
     "assert_no_diff '$_expected' '$_actual'" \
     "assert_no_diff should succeed"
@@ -133,8 +137,8 @@ test_assert_no_diff_succeeds_when_no_diff() {
 test_assert_no_diff_fails_when_diff() {
   _expected=$(__bu_mktemp) || fail 'could not create temporary file'
   _actual=$(__bu_mktemp) || fail 'could not create temporary file'
-  command printf 'foo\n' > "$_expected"
-  command printf 'bar\n' > "$_actual"
+  __bu_print 'foo\n' > "$_expected"
+  __bu_print 'bar\n' > "$_actual"
   assert_fails \
     "assert_no_diff '$_expected' '$_actual'" \
     "assert_no_diff should fail"
@@ -242,9 +246,9 @@ test_should_pretty_format_even_without_alt_symbol() {
 
 test_shuffle_keeps_every_line() {
   # -r relies on shuffle: it must be a permutation, not a filter. Use the
-  # resolved sort because setup() fakes it.
+  # resolved sort and printf because setup() fakes them.
   assert_equals "a b c d " \
-    "$(command printf '%s\n' a b c d | shuffle | "$SORT" | tr '\n' ' ')"
+    "$(__bu_print '%s\n' a b c d | shuffle | "$SORT" | tr '\n' ' ')"
 }
 
 setup() {
@@ -312,11 +316,11 @@ with_bash_unit_notifications_muted() {
 }
 
 unmute_logs() {
-  notify_suite_starting() { command printf 'Running tests in %s\n' "$1" ; }
-  notify_test_starting () { command printf '\tRunning %s... ' "$1" ; }
-  notify_test_succeeded() { command printf 'SUCCESS\n' ; }
-  notify_test_failed   () { command printf 'FAILURE\n' ; }
-  notify_message       () { command printf '%s\n' "$1" ; }
+  notify_suite_starting() { __bu_print 'Running tests in %s\n' "$1" ; }
+  notify_test_starting () { __bu_print '\tRunning %s... ' "$1" ; }
+  notify_test_succeeded() { __bu_print 'SUCCESS\n' ; }
+  notify_test_failed   () { __bu_print 'FAILURE\n' ; }
+  notify_message       () { __bu_print '%s\n' "$1" ; }
 }
 
 unmute_out() {
